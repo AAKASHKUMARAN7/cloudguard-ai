@@ -1,0 +1,18 @@
+{
+  "app_name": "CloudGuard AI",
+  "version": "1.0.0",
+  "environment": "production",
+  "database": {
+    "host": "db.internal.example.com",
+    "port": 5432,
+    "name": "cloudguard_prod"
+  },
+  "logging": {
+    "level": "INFO",
+    "destination": "cloudwatch"
+  },
+  "monitoring": {
+    "enabled": true,
+    "interval_seconds": 300
+  }
+}

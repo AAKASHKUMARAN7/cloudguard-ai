@@ -1,0 +1,11 @@
+{
+  "accounts": [
+    {"username": "developer01", "role": "Developer",  "mfa_enabled": true,  "last_login": "2026-05-06T09:05:12Z"},
+    {"username": "developer02", "role": "Developer",  "mfa_enabled": true,  "last_login": "2026-05-06T09:15:44Z"},
+    {"username": "developer03", "role": "Developer",  "mfa_enabled": true,  "last_login": "2026-05-06T09:31:55Z"},
+    {"username": "sysadmin01",  "role": "SysAdmin",   "mfa_enabled": true,  "last_login": "2026-05-06T10:15:07Z"},
+    {"username": "auditor01",   "role": "Auditor",    "mfa_enabled": true,  "last_login": "2026-04-28T14:22:00Z"}
+  ],
+  "total_accounts": 5,
+  "mfa_compliance": "100%"
+}

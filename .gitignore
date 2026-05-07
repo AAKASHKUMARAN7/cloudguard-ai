@@ -1,0 +1,66 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Environment variables (NEVER commit secrets)
+.env
+.env.*
+!.env.example
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Project outputs (auto-generated)
+reports/*.pdf
+reports/*.txt
+logs/security_events.json
+src/si7_integrity_monitoring/integrity_db.json
+
+# Terraform state (contains secrets)
+terraform/.terraform/
+terraform/terraform.tfstate
+terraform/terraform.tfstate.backup
+terraform/terraform.tfstate.d/
+terraform/.terraform.lock.hcl
+terraform/tfplan
+
+# Docker volumes
+docker/elasticsearch_data/
+docker/grafana_data/
+
+# AWS credentials (never commit)
+.aws/
+credentials
+*.pem
+*.key
+
+# Large binary / sample data you don't want in git
+sample_data/sample_malware_files/*.exe

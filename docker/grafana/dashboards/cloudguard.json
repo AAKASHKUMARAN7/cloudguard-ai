@@ -1,0 +1,189 @@
+{
+  "uid": "cloudguard-main",
+  "title": "CloudGuard AI — NIST SP 800-53 Security Dashboard",
+  "description": "Real-time security monitoring dashboard for NIST SI controls",
+  "tags": ["security", "nist", "cloudguard"],
+  "timezone": "browser",
+  "refresh": "30s",
+  "schemaVersion": 38,
+  "time": { "from": "now-24h", "to": "now" },
+  "panels": [
+
+    {
+      "id": 1, "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 0, "y": 0},
+      "title": "Total Security Events",
+      "options": { "colorMode": "background", "graphMode": "none", "textMode": "auto",
+        "reduceOptions": { "calcs": ["count"] } },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [
+          { "color": "blue", "value": null },
+          { "color": "yellow", "value": 10 },
+          { "color": "red", "value": 50 }
+        ]}}},
+      "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
+      "targets": [{ "refId": "A", "query": "*", "metrics": [{ "id": "1", "type": "count" }],
+        "timeField": "@timestamp", "bucketAggs": [] }]
+    },
+
+    {
+      "id": 2, "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 4, "y": 0},
+      "title": "CRITICAL Findings",
+      "options": { "colorMode": "background", "graphMode": "none",
+        "reduceOptions": { "calcs": ["count"] } },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "red" },
+        "thresholds": { "mode": "absolute", "steps": [
+          { "color": "green", "value": null }, { "color": "red", "value": 1 }
+        ]}}},
+      "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
+      "targets": [{ "refId": "A", "query": "severity:CRITICAL",
+        "metrics": [{ "id": "1", "type": "count" }],
+        "timeField": "@timestamp", "bucketAggs": [] }]
+    },
+
+    {
+      "id": 3, "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 8, "y": 0},
+      "title": "HIGH Findings",
+      "options": { "colorMode": "background", "graphMode": "none",
+        "reduceOptions": { "calcs": ["count"] } },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "orange" },
+        "thresholds": { "mode": "absolute", "steps": [
+          { "color": "green", "value": null }, { "color": "orange", "value": 1 }
+        ]}}},
+      "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
+      "targets": [{ "refId": "A", "query": "severity:HIGH",
+        "metrics": [{ "id": "1", "type": "count" }],
+        "timeField": "@timestamp", "bucketAggs": [] }]
+    },
+
+    {
+      "id": 4, "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 12, "y": 0},
+      "title": "Controls Monitored",
+      "options": { "colorMode": "background", "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "green" } } },
+      "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
+      "targets": [{ "refId": "A", "query": "*",
+        "metrics": [{ "id": "1", "type": "cardinality", "field": "control.keyword" }],
+        "timeField": "@timestamp", "bucketAggs": [] }]
+    },
+
+    {
+      "id": 5, "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 16, "y": 0},
+      "title": "ML Anomalies Detected",
+      "options": { "colorMode": "background", "graphMode": "none",
+        "reduceOptions": { "calcs": ["count"] } },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [
+          { "color": "green", "value": null }, { "color": "red", "value": 1 }
+        ]}}},
+      "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
+      "targets": [{ "refId": "A", "query": "type:ML_ANOMALY",
+        "metrics": [{ "id": "1", "type": "count" }],
+        "timeField": "@timestamp", "bucketAggs": [] }]
+    },
+
+    {
+      "id": 6, "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 20, "y": 0},
+      "title": "Malware Detections",
+      "options": { "colorMode": "background", "graphMode": "none",
+        "reduceOptions": { "calcs": ["count"] } },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [
+          { "color": "green", "value": null }, { "color": "red", "value": 1 }
+        ]}}},
+      "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
+      "targets": [{ "refId": "A", "query": "type:MALWARE_DETECTION",
+        "metrics": [{ "id": "1", "type": "count" }],
+        "timeField": "@timestamp", "bucketAggs": [] }]
+    },
+
+    {
+      "id": 7, "type": "timeseries", "gridPos": {"h": 8, "w": 16, "x": 0, "y": 4},
+      "title": "Security Events Over Time (SI-4 Monitoring)",
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" } },
+      "fieldConfig": { "defaults": { "custom": { "lineWidth": 2, "fillOpacity": 15 } } },
+      "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
+      "targets": [
+        { "refId": "A", "alias": "CRITICAL", "query": "severity:CRITICAL",
+          "metrics": [{ "id": "1", "type": "count" }], "timeField": "@timestamp",
+          "bucketAggs": [{ "id": "2", "type": "date_histogram", "field": "@timestamp",
+            "settings": { "interval": "auto", "min_doc_count": "0" } }] },
+        { "refId": "B", "alias": "HIGH", "query": "severity:HIGH",
+          "metrics": [{ "id": "1", "type": "count" }], "timeField": "@timestamp",
+          "bucketAggs": [{ "id": "2", "type": "date_histogram", "field": "@timestamp",
+            "settings": { "interval": "auto", "min_doc_count": "0" } }] },
+        { "refId": "C", "alias": "MEDIUM", "query": "severity:MEDIUM",
+          "metrics": [{ "id": "1", "type": "count" }], "timeField": "@timestamp",
+          "bucketAggs": [{ "id": "2", "type": "date_histogram", "field": "@timestamp",
+            "settings": { "interval": "auto", "min_doc_count": "0" } }] }
+      ]
+    },
+
+    {
+      "id": 8, "type": "piechart", "gridPos": {"h": 8, "w": 8, "x": 16, "y": 4},
+      "title": "Findings by Severity",
+      "options": { "pieType": "donut", "legend": { "displayMode": "table", "placement": "right",
+        "values": ["value", "percent"] } },
+      "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
+      "targets": [{ "refId": "A", "query": "*",
+        "metrics": [{ "id": "1", "type": "count" }], "timeField": "@timestamp",
+        "bucketAggs": [{ "id": "2", "type": "terms", "field": "severity.keyword",
+          "settings": { "size": "10", "order": "desc", "orderBy": "1" } }] }]
+    },
+
+    {
+      "id": 9, "type": "barchart", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+      "title": "Findings by NIST SI Control",
+      "options": { "orientation": "vertical", "xTickLabelRotation": 0,
+        "legend": { "displayMode": "list", "placement": "bottom" } },
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" },
+        "custom": { "fillOpacity": 80 } } },
+      "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
+      "targets": [{ "refId": "A", "query": "*",
+        "metrics": [{ "id": "1", "type": "count" }], "timeField": "@timestamp",
+        "bucketAggs": [{ "id": "2", "type": "terms", "field": "control.keyword",
+          "settings": { "size": "10", "order": "desc", "orderBy": "1" } }] }]
+    },
+
+    {
+      "id": 10, "type": "piechart", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+      "title": "Findings by Type",
+      "options": { "pieType": "pie", "legend": { "displayMode": "table", "placement": "right",
+        "values": ["value", "percent"] } },
+      "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
+      "targets": [{ "refId": "A", "query": "*",
+        "metrics": [{ "id": "1", "type": "count" }], "timeField": "@timestamp",
+        "bucketAggs": [{ "id": "2", "type": "terms", "field": "type.keyword",
+          "settings": { "size": "10", "order": "desc", "orderBy": "1" } }] }]
+    },
+
+    {
+      "id": 11, "type": "table", "gridPos": {"h": 10, "w": 24, "x": 0, "y": 20},
+      "title": "Recent Security Findings",
+      "options": { "sortBy": [{ "displayName": "Time", "desc": true }],
+        "footer": { "show": false } },
+      "fieldConfig": { "defaults": {},
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "severity" },
+            "properties": [{ "id": "custom.width", "value": 100 },
+              { "id": "color", "value": { "mode": "thresholds" } },
+              { "id": "thresholds", "value": { "mode": "absolute", "steps": [
+                { "color": "green", "value": null },
+                { "color": "yellow", "value": "MEDIUM" },
+                { "color": "orange", "value": "HIGH" },
+                { "color": "red", "value": "CRITICAL" }
+              ]}}]},
+          { "matcher": { "id": "byName", "options": "control" },
+            "properties": [{ "id": "custom.width", "value": 80 }] },
+          { "matcher": { "id": "byName", "options": "type" },
+            "properties": [{ "id": "custom.width", "value": 160 }] }
+        ]},
+      "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
+      "targets": [{ "refId": "A", "query": "*",
+        "metrics": [{ "id": "1", "type": "logs" }], "timeField": "@timestamp",
+        "bucketAggs": [] }]
+    }
+
+  ]
+}

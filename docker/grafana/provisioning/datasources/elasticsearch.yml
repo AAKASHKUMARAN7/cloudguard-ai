@@ -1,0 +1,16 @@
+apiVersion: 1
+
+datasources:
+  - name: CloudGuard-ES
+    uid: cloudguard-elasticsearch
+    type: elasticsearch
+    url: http://elasticsearch:9200
+    access: proxy
+    isDefault: true
+    jsonData:
+      index: "cloudguard-events-*"
+      timeField: "@timestamp"
+      esVersion: "8.0.0"
+      logMessageField: detail
+      logLevelField: severity
+    editable: true

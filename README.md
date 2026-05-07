@@ -1,298 +1,218 @@
-# CloudGuard AI — Intelligent Cloud Security Integrity Platform
+# CloudGuard AI
 
-![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![NIST](https://img.shields.io/badge/NIST-SP%20800--53-blue)
-![AWS](https://img.shields.io/badge/AWS-CloudTrail%20%7C%20GuardDuty%20%7C%20Lambda-FF9900?logo=amazonaws)
-![Terraform](https://img.shields.io/badge/IaC-Terraform-7B42BC?logo=terraform)
-![ELK](https://img.shields.io/badge/ELK-Elasticsearch%208.12-005571?logo=elasticsearch)
-![Tests](https://img.shields.io/badge/Tests-60%20passed-22c55e)
+A cloud security monitoring tool I built to practice implementing NIST SP 800-53 SI controls. It monitors AWS infrastructure for anomalies, malware, CVEs, and file integrity issues — then visualizes everything on a dashboard.
 
-A production-grade cloud security monitoring platform implementing six NIST SP 800-53 System and Information Integrity (SI) controls. Combines machine learning anomaly detection, YARA malware scanning, real-time CVE monitoring, file integrity verification, and a professional dark-themed security dashboard.
+Built this over a few weeks while studying for security certifications. The ML part (Isolation Forest for CloudTrail anomaly detection) was the most fun to figure out.
+
+---
+
+## What it does
+
+Six security modules running as one scanner:
+
+- **SI-2** — Checks your software stack against the NVD CVE database. Flags critical/high vulnerabilities in Log4j, OpenSSH, Apache, OpenSSL
+- **SI-3** — YARA rule scanning for malware patterns (ransomware, PowerShell droppers, credential harvesters)
+- **SI-4** — Isolation Forest ML model on CloudTrail logs to catch weird behavior like 3am root logins or API calls from Tor exit nodes
+- **SI-5** — Threat intelligence feed — checks if any CloudTrail source IPs match a blocklist, sends Slack alerts
+- **SI-6** — Health check: verifies all dependencies, Python version, env config
+- **SI-7** — SHA-256 baseline for monitored files, detects modifications/additions/deletions
 
 ---
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    CloudGuard AI Platform                    │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  │
-│  │  SI-2    │  │  SI-3    │  │  SI-4    │  │  SI-5    │  │
-│  │  CVE /   │  │  YARA    │  │  ML      │  │  Threat  │  │
-│  │  Patch   │  │  Malware │  │  Anomaly │  │  Intel / │  │
-│  │  NVD API │  │  Scanner │  │  (IsoF.) │  │  Slack   │  │
-│  └────┬─────┘  └────┬─────┘  └────┬─────┘  └────┬─────┘  │
-│       │              │              │              │         │
-│  ┌──────────┐  ┌──────────┐        │              │         │
-│  │  SI-6    │  │  SI-7    │        │              │         │
-│  │  Health  │  │  SHA-256 │        │              │         │
-│  │  Check   │  │  Integrity│       │              │         │
-│  └────┬─────┘  └────┬─────┘        │              │         │
-│       └──────────────┴──────────────┴──────────────┘         │
-│                           │                                   │
-│              ┌────────────▼────────────┐                     │
-│              │     Orchestrator        │                     │
-│              │     (main.py)           │                     │
-│              └──────┬─────────────┬───┘                     │
-│                     │             │                          │
-│           ┌─────────▼──┐   ┌──────▼────────┐               │
-│           │  PDF Report │   │  ELK Pipeline  │               │
-│           │  (ReportLab)│   │  Logstash→ES   │               │
-│           └─────────────┘   └──────┬────────┘               │
-│                                    │                          │
-│                    ┌───────────────▼──────────┐              │
-│                    │     HTML Dashboard         │              │
-│                    │  (4-tab dark cybersec UI)  │              │
-│                    └───────────────────────────┘              │
-└─────────────────────────────────────────────────────────────┘
+                    main.py (orchestrator)
+                         |
+        +----------------+------------------+
+        |        |        |        |         |
+      SI-2     SI-3     SI-4     SI-5      SI-6/7
+      CVE      YARA     ML       Threat    Health/
+     Checker   Scan    Anomaly   Intel    Integrity
+                         |
+                    CloudTrail
+                    (local JSON or real S3)
+                         |
+              +----------+----------+
+              |                     |
+         PDF Report           ELK Pipeline
+         (ReportLab)          Logstash → ES
+                                   |
+                          Grafana + HTML Dashboard
+```
 
-AWS Infrastructure (Phase 2)
-  CloudTrail → S3 → Lambda (rule-based detector + Slack alerts)
-              ↓
-           CloudGuard AI (boto3 fetch → ML analysis)
+**AWS (Phase 2):**
+```
+CloudTrail → S3 → Lambda (anomaly alerts to Slack)
+                       ↓
+             python main.py --aws (pulls logs, runs ML)
 ```
 
 ---
 
-## NIST SP 800-53 Controls
+## Setup
 
-| Control | Name | Implementation |
-|---------|------|----------------|
-| **SI-2** | Flaw Remediation | NVD/CVE API checks for Log4j, OpenSSH, Apache, OpenSSL |
-| **SI-3** | Malware Protection | YARA rule engine (ransomware, PowerShell droppers, credential harvesting) |
-| **SI-4** | System Monitoring | Isolation Forest ML anomaly detection on CloudTrail events |
-| **SI-5** | Security Alerts | Threat intelligence IP blocklist + Slack Block Kit alerting |
-| **SI-6** | Security Verification | Component health checks (Python version, packages, env) |
-| **SI-7** | Software Integrity | SHA-256 file baseline with tamper detection |
-
----
-
-## Quick Start
-
-### Phase 1 — Local Demo (No AWS Required)
+### Local (no AWS needed)
 
 ```bash
-# 1. Clone and install dependencies
-git clone https://github.com/YOUR_USERNAME/cloudguard-ai.git
+git clone https://github.com/AAKASHKUMARAN7/cloudguard-ai.git
 cd cloudguard-ai
 pip install -r requirements.txt
 
-# 2. Run the security scanner
 python main.py
-
-# 3. Launch the HTML dashboard
-python -m src.dashboard.app
-# Opens http://localhost:8080 automatically
 ```
 
-### Phase 2 — AWS Live Mode
+> First run creates a SHA-256 baseline and then simulates a tamper to show SI-7 working. Run `python main.py --reset` to clear the baseline if you want a clean slate.
 
-**Prerequisites:** AWS CLI, Terraform, Docker Desktop
+### HTML Dashboard
 
 ```bash
-# Deploy AWS infrastructure
+python -m src.dashboard.app
+# opens http://localhost:8080
+```
+
+The dashboard auto-refreshes every 30 seconds. Has 4 tabs: Overview, Threats, Compliance, Findings. You can filter and export findings as CSV.
+
+### ELK Stack + Grafana
+
+You need Docker Desktop. First time pulling images takes a while (~1.5GB).
+
+```bash
+.\start_dashboard.ps1
+```
+
+This starts Elasticsearch + Logstash + Kibana + Grafana, waits for health, then runs the scanner to populate data.
+
+```
+Grafana:  http://localhost:3000  (admin / cloudguard)
+Kibana:   http://localhost:5601
+```
+
+### AWS (Phase 2)
+
+```bash
+# deploy infrastructure
 .\deploy_phase2.ps1
 
-# Run with real CloudTrail data from S3
+# run against real CloudTrail logs
 python main.py --aws
 ```
 
-### Phase 3 — ELK Stack + Grafana
+Deploys: S3 bucket (encrypted, versioned), CloudTrail trail, Lambda function (triggered on new log files), IAM role with least-privilege policy.
 
-**Prerequisites:** Docker Desktop with ~1.5 GB free disk space
-
-```bash
-# Start ELK + Grafana and run scan
-.\start_dashboard.ps1
-
-# Access dashboards
-#   Grafana:       http://localhost:3000  (admin / cloudguard)
-#   Kibana:        http://localhost:5601
-#   Elasticsearch: http://localhost:9200
-```
+> Note: GuardDuty needs to be enabled manually in the AWS Console — it kept throwing SubscriptionRequiredException via Terraform in ap-south-1 so I wired it up separately.
 
 ---
 
-## Installation
+## Project layout
 
-```bash
-pip install -r requirements.txt
 ```
-
-**Key dependencies:**
-- `scikit-learn` — Isolation Forest ML model
-- `yara-python` — YARA rule engine for malware detection
-- `boto3` — AWS SDK (CloudTrail, S3, GuardDuty)
-- `reportlab` — PDF report generation
-- `requests` — NVD CVE API + Slack webhooks
-- `colorama` — Terminal color output
+cloudguard-ai/
+├── main.py                         # runs all 6 modules, generates report
+├── requirements.txt
+├── docker-compose.yml
+├── start_dashboard.ps1             # one-click ELK + scan
+├── deploy_phase2.ps1               # AWS infra deploy
+│
+├── src/
+│   ├── si2_flaw_remediation/       # NVD CVE API
+│   ├── si3_malware_protection/     # YARA rules + scanner
+│   ├── si4_system_monitoring/      # Isolation Forest, CloudTrail, GuardDuty
+│   ├── si5_threat_intelligence/    # blocklist matching + Slack
+│   ├── si6_security_verification/  # health checks
+│   ├── si7_integrity_monitoring/   # SHA-256 baseline
+│   ├── dashboard/                  # HTML dashboard (Chart.js)
+│   └── reporting/                  # PDF report
+│
+├── terraform/                      # S3, CloudTrail, Lambda, IAM
+├── lambda_functions/               # rule-based detector (stdlib only)
+├── docker/                         # Logstash pipeline, Grafana provisioning
+├── sample_data/                    # test CloudTrail logs + sample malware files
+└── tests/                          # pytest (60 tests)
+```
 
 ---
 
 ## Configuration
 
-Copy `.env.example` to `.env` and fill in your values:
+Create a `.env` file (copy from `.env.example`):
 
 ```bash
-# AWS (Phase 2 only)
 AWS_REGION=ap-south-1
-S3_BUCKET_NAME=your-cloudtrail-bucket
+S3_BUCKET_NAME=your-bucket-name
 
-# Optional: NVD API key for higher rate limits
-NVD_API_KEY=your-key-here
+# optional - higher NVD API rate limits
+NVD_API_KEY=your-key
 
-# Optional: Slack alerts
+# optional - Slack alerts
 SLACK_WEBHOOK_URL=https://hooks.slack.com/services/...
 
-# Optional: GuardDuty (enable manually in AWS Console first)
+# optional - if you enabled GuardDuty manually
 GUARDDUTY_DETECTOR_ID=your-detector-id
 ```
 
 ---
 
-## Project Structure
+## CLI flags
 
-```
-cloudguard-ai/
-├── main.py                          # Orchestrator — runs all 6 SI controls
-├── requirements.txt
-├── docker-compose.yml               # ELK Stack + Grafana (Phase 3)
-├── start_dashboard.ps1              # One-click ELK + scan launcher
-├── deploy_phase2.ps1                # AWS Terraform deployment
-│
-├── src/
-│   ├── si2_flaw_remediation/
-│   │   └── cve_checker.py           # NVD CVE API + offline fallback
-│   ├── si3_malware_protection/
-│   │   ├── yara_scanner.py          # YARA rule engine
-│   │   └── rules/malware_rules.yar  # Detection rules
-│   ├── si4_system_monitoring/
-│   │   ├── ml_anomaly_detector.py   # Isolation Forest (scikit-learn)
-│   │   ├── cloudtrail_collector.py  # Local + S3 log loading
-│   │   ├── guardduty_collector.py   # AWS GuardDuty integration
-│   │   └── log_pipeline.py          # Logstash/ELK event pipeline
-│   ├── si5_threat_intelligence/
-│   │   ├── threat_feed.py           # IP blocklist matching
-│   │   └── alert_engine.py          # Slack Block Kit alerts
-│   ├── si6_security_verification/
-│   │   └── health_checker.py        # Component health checks
-│   ├── si7_integrity_monitoring/
-│   │   └── file_integrity.py        # SHA-256 baseline + tamper detection
-│   ├── dashboard/
-│   │   └── app.py                   # 4-tab HTML security dashboard
-│   └── reporting/
-│       └── pdf_report.py            # ReportLab PDF compliance report
-│
-├── terraform/
-│   ├── main.tf                      # S3, CloudTrail, Lambda, IAM
-│   ├── variables.tf
-│   └── outputs.tf
-│
-├── lambda_functions/
-│   └── anomaly_detector_lambda.py   # Rule-based Lambda (stdlib only)
-│
-├── docker/
-│   ├── logstash/pipeline/           # Logstash HTTP input config
-│   └── grafana/
-│       ├── provisioning/            # Auto-provisioned datasource
-│       └── dashboards/              # Grafana dashboard JSON
-│
-├── sample_data/
-│   ├── sample_cloudtrail_logs.json  # 35 events (30 normal + 5 anomalous)
-│   └── monitored_files/             # Files monitored by SI-7
-│
-├── tests/
-│   ├── test_file_integrity.py       # SI-7 tests (18 tests)
-│   ├── test_cve_checker.py          # SI-2 tests (20 tests)
-│   └── test_anomaly_detector.py     # SI-4 tests (22 tests)
-│
-└── reports/                         # Auto-generated PDF reports
+```bash
+python main.py              # local mode (uses sample_data/)
+python main.py --aws        # pull real CloudTrail logs from S3
+python main.py --reset      # delete integrity baseline
 ```
 
 ---
 
-## Dashboard
-
-The HTML dashboard (`python -m src.dashboard.app`) serves at `http://localhost:8080` with four tabs:
-
-- **Overview** — KPI cards, event timeline, severity donut chart, live activity feed
-- **Threats** — ML anomalies, malware detections, threat intelligence matches
-- **Compliance** — SVG gauge, per-control pass/fail cards, events-per-control bar chart
-- **Findings** — Searchable/filterable table with CSV export, pagination
-
-Auto-refreshes every 30 seconds via AJAX (no page reload).
-
----
-
-## Running Tests
+## Tests
 
 ```bash
 pip install pytest
 python -m pytest tests/ -v
-# 60 passed
 ```
+
+Tests cover: SHA-256 hashing, baseline creation/tamper detection, CVE severity mapping, API fallback logic, ML feature extraction, anomaly scoring.
 
 ---
 
-## CLI Reference
-
-```bash
-python main.py              # Phase 1: local sample data
-python main.py --aws        # Phase 2: real AWS CloudTrail + GuardDuty
-python main.py --reset      # Delete integrity baseline (re-baselines on next run)
-
-python -m src.dashboard.app # Launch HTML dashboard (port 8080)
-```
-
----
-
-## AWS Infrastructure (Terraform)
-
-Provisions in `ap-south-1` (Mumbai):
-
-- **S3 bucket** — encrypted, versioned, CloudTrail write policy
-- **CloudTrail** — multi-region trail logging to S3
-- **Lambda function** — rule-based anomaly detector triggered on S3 ObjectCreated
-- **IAM role** — least-privilege Lambda execution role
-
-```bash
-cd terraform
-terraform init
-terraform apply -auto-approve
-```
-
----
-
-## Sample Output
+## Sample run output
 
 ```
   ============================================================
    CloudGuard AI - Intelligent Cloud Security Platform
   ============================================================
-  NIST SP 800-53 Controls: SI-2 | SI-3 | SI-4 | SI-5 | SI-6 | SI-7
+  NIST SP 800-53: SI-2 | SI-3 | SI-4 | SI-5 | SI-6 | SI-7
   Mode: Phase 1 - Local Mode
 
   [SI-6] All security components verified and operational.
 
-  [SI-7] VIOLATION: security_policy.json MODIFIED (SHA-256 mismatch)
+  [SI-7] VIOLATION: security_policy.json — SHA-256 mismatch detected
 
-  [SI-2] CVE-2021-44228 Apache Log4j 2.14.1 [CRITICAL] CVSS 10.0 — Log4Shell RCE
+  [SI-2] CVE-2021-44228 Apache Log4j 2.14.1 [CRITICAL] CVSS 10.0
+         Log4Shell remote code execution via JNDI lookup
 
   [SI-3] ransomware_sample.txt matched rule 'Ransomware_Indicators' [CRITICAL]
 
-  [SI-4] 5 anomalous event(s) out of 35 CloudTrail records
-         DeleteTrail from 185.220.101.45 at 03:17 AM [HIGH]
+  [SI-4] 5 anomalous events out of 35 CloudTrail records
+         DeleteTrail | 185.220.101.45 | 03:17 AM [HIGH]
+         GetSecretValue | 185.220.101.45 | 03:55 AM [HIGH]
 
-  [SI-5] 3 threat intelligence match(es): 185.220.101.45, 45.33.32.156, 198.199.119.175
+  [SI-5] 3 threat intel matches — 185.220.101.45, 45.33.32.156, 198.199.119.175
 
   Compliance Score: 17% (1/6 controls passing)
-  Report: reports/cloudguard_report_20260507_143022.pdf
+  Report saved: reports/cloudguard_report_20260507_143022.pdf
 ```
 
 ---
 
-## License
+## Notes
 
-MIT License — built as a portfolio/resume project demonstrating cloud security engineering.
+- The sample CloudTrail data has 30 normal events and 5 planted anomalies (off-hours, Tor exit node IPs, root account usage, destructive API calls)
+- YARA fallback: if yara-python install fails (common on Windows without Visual C++), the scanner falls back to string pattern matching
+- The CVE checker hits the NVD API but rate-limits to 1 req/600ms; if the API is down it uses hardcoded fallback data (Log4Shell, etc.)
+- ELK dashboard uses index pattern `cloudguard-events-*` with `@timestamp` as the time field
+
+---
+
+## Tech stack
+
+Python 3.11 · scikit-learn · yara-python · boto3 · reportlab · requests · colorama · Elasticsearch 8.12 · Logstash · Kibana · Grafana · Terraform · AWS (CloudTrail, S3, Lambda, GuardDuty)

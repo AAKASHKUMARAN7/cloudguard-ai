@@ -4,14 +4,16 @@ from colorama import Fore, Style, init
 
 init(autoreset=True)
 
-# Local threat intelligence feed — simulates an OSINT / CTI feed
+# hardcoded blocklist for now — in production you'd pull this from a real CTI feed
+# (AbuseIPDB, AlienVault OTX, etc.) and cache it locally
+# TODO: add a fetch_live_feed() function that pulls from free OSINT APIs
 THREAT_INTEL = {
     "malicious_ips": [
-        "185.220.101.45",   # Known Tor exit node
-        "45.33.32.156",     # Shodan scanner / past malicious activity
-        "198.199.119.175",  # DigitalOcean abuse-reported IP
-        "203.0.113.99",     # RFC 5737 documentation range (demo)
-        "192.0.2.200",      # RFC 5737 documentation range (demo)
+        "185.220.101.45",   # Tor exit node, seen in abuse reports
+        "45.33.32.156",     # Shodan scanner IP
+        "198.199.119.175",  # DigitalOcean IP flagged for abuse
+        "203.0.113.99",     # RFC 5737 test range (demo placeholder)
+        "192.0.2.200",      # RFC 5737 test range (demo placeholder)
     ],
     "malicious_hashes": [
         "d41d8cd98f00b204e9800998ecf8427e",  # Empty file hash (demo)

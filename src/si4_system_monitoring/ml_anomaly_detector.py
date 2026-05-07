@@ -1,4 +1,3 @@
-import hashlib
 from datetime import datetime
 from colorama import Fore, Style, init
 
@@ -8,7 +7,9 @@ from sklearn.preprocessing import StandardScaler
 
 init(autoreset=True)
 
-# Map known event names to integer IDs; unknown events get 99
+# giving numeric IDs to event names so sklearn can work with them
+# high-risk actions (DeleteTrail, CreateUser etc) get IDs in the 50s range
+# so the model has a better chance of separating them from normal read ops
 EVENT_NAME_MAP = {
     "DescribeInstances": 1, "ListBuckets": 2, "GetObject": 3,
     "PutObject": 4, "DescribeSecurityGroups": 5, "CreateSnapshot": 6,
@@ -18,16 +19,20 @@ EVENT_NAME_MAP = {
     "PutUserPolicy": 53, "RunInstances": 54,
 }
 
+# TODO: add more event types as needed, especially data-plane events
+
 USER_TYPE_MAP = {"IAMUser": 1, "AssumedRole": 2, "Root": 3, "AWSService": 4}
 
 
 def _ip_to_int(ip: str) -> int:
-    """Encodes source IP into a risk score: internal IPs score low, external high."""
+    # not a perfect feature but helps the model distinguish internal vs external traffic
+    # internal RFC-1918 ranges all return 1 (low risk)
+    # external IPs get 100 + last_octet to spread them out a bit
     if ip.startswith("10.") or ip.startswith("192.168.") or ip.startswith("172."):
-        return 1  # Internal RFC-1918
+        return 1
     try:
         last_octet = int(ip.split(".")[-1])
-        return 100 + last_octet  # External IPs score higher
+        return 100 + last_octet
     except (ValueError, IndexError):
         return 200
 

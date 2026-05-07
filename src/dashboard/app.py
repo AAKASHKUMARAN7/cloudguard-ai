@@ -1,8 +1,7 @@
 """
-CloudGuard AI — Excellent Security Dashboard
-4-tab professional dark cybersecurity dashboard with Chart.js.
-Run:  python -m src.dashboard.app
-Open: http://localhost:8080
+CloudGuard AI - HTML dashboard
+Reads from logs/security_events.json and serves a Chart.js dashboard.
+Run:  python -m src.dashboard.app   (opens http://localhost:8080)
 """
 
 import json

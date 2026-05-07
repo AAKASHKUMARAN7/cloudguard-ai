@@ -1,11 +1,11 @@
 """
-CloudGuard AI - Intelligent Cloud Security Integrity Platform
-NIST SP 800-53 System and Information Integrity Controls (SI-2 through SI-7)
+CloudGuard AI
+Runs all 6 NIST SI security modules and generates a compliance report.
 
 Usage:
-  python main.py            # Phase 1 - local sample data
-  python main.py --aws      # Phase 2 - real AWS CloudTrail + GuardDuty
-  python main.py --reset    # Delete integrity baseline (forces re-baseline on next run)
+  python main.py            # local mode (uses sample_data/)
+  python main.py --aws      # AWS mode - loads real CloudTrail logs from S3
+  python main.py --reset    # wipe the SI-7 integrity baseline
 """
 
 import argparse

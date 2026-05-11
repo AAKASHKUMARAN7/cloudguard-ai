@@ -64,3 +64,9 @@ credentials
 
 # Large binary / sample data you don't want in git
 sample_data/sample_malware_files/*.exe
+
+# Local documentation PDFs (personal reference only, not for repo)
+docs/
+
+# Doc generator script (local use only)
+generate_docs.py

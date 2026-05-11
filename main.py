@@ -14,6 +14,10 @@ import os
 from pathlib import Path
 from datetime import datetime
 
+# force UTF-8 output on Windows to avoid cp1252 encoding errors
+if sys.stdout.encoding != "utf-8":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 try:
     from dotenv import load_dotenv
     load_dotenv()
@@ -47,7 +51,7 @@ def _banner(aws_mode: bool):
 
 
 def _section(label: str):
-    print(f"\n{Fore.WHITE}{'─'*60}{Style.RESET_ALL}")
+    print(f"\n{Fore.WHITE}{'-'*60}{Style.RESET_ALL}")
 
 
 def _summarize(results: list):

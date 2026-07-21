@@ -13,7 +13,7 @@
       "id": 1, "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 0, "y": 0},
       "title": "Total Security Events",
       "options": { "colorMode": "background", "graphMode": "none", "textMode": "auto",
-        "reduceOptions": { "calcs": ["count"] } },
+        "reduceOptions": { "calcs": ["sum"] } },
       "fieldConfig": { "defaults": { "color": { "mode": "thresholds" },
         "thresholds": { "mode": "absolute", "steps": [
           { "color": "blue", "value": null },
@@ -21,15 +21,18 @@
           { "color": "red", "value": 50 }
         ]}}},
       "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
-      "targets": [{ "refId": "A", "query": "*", "metrics": [{ "id": "1", "type": "count" }],
-        "timeField": "@timestamp", "bucketAggs": [] }]
+      "targets": [{ "refId": "A", "query": "*",
+        "metrics": [{ "id": "1", "type": "count" }],
+        "timeField": "@timestamp",
+        "bucketAggs": [{ "id": "2", "type": "date_histogram", "field": "@timestamp",
+          "settings": { "interval": "1d", "min_doc_count": "0" } }] }]
     },
 
     {
       "id": 2, "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 4, "y": 0},
       "title": "CRITICAL Findings",
       "options": { "colorMode": "background", "graphMode": "none",
-        "reduceOptions": { "calcs": ["count"] } },
+        "reduceOptions": { "calcs": ["sum"] } },
       "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "red" },
         "thresholds": { "mode": "absolute", "steps": [
           { "color": "green", "value": null }, { "color": "red", "value": 1 }
@@ -37,14 +40,16 @@
       "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
       "targets": [{ "refId": "A", "query": "severity:CRITICAL",
         "metrics": [{ "id": "1", "type": "count" }],
-        "timeField": "@timestamp", "bucketAggs": [] }]
+        "timeField": "@timestamp",
+        "bucketAggs": [{ "id": "2", "type": "date_histogram", "field": "@timestamp",
+          "settings": { "interval": "1d", "min_doc_count": "0" } }] }]
     },
 
     {
       "id": 3, "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 8, "y": 0},
       "title": "HIGH Findings",
       "options": { "colorMode": "background", "graphMode": "none",
-        "reduceOptions": { "calcs": ["count"] } },
+        "reduceOptions": { "calcs": ["sum"] } },
       "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "orange" },
         "thresholds": { "mode": "absolute", "steps": [
           { "color": "green", "value": null }, { "color": "orange", "value": 1 }
@@ -52,26 +57,30 @@
       "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
       "targets": [{ "refId": "A", "query": "severity:HIGH",
         "metrics": [{ "id": "1", "type": "count" }],
-        "timeField": "@timestamp", "bucketAggs": [] }]
+        "timeField": "@timestamp",
+        "bucketAggs": [{ "id": "2", "type": "date_histogram", "field": "@timestamp",
+          "settings": { "interval": "1d", "min_doc_count": "0" } }] }]
     },
 
     {
       "id": 4, "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 12, "y": 0},
       "title": "Controls Monitored",
       "options": { "colorMode": "background", "graphMode": "none",
-        "reduceOptions": { "calcs": ["lastNotNull"] } },
+        "reduceOptions": { "calcs": ["max"] } },
       "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "green" } } },
       "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
       "targets": [{ "refId": "A", "query": "*",
         "metrics": [{ "id": "1", "type": "cardinality", "field": "control.keyword" }],
-        "timeField": "@timestamp", "bucketAggs": [] }]
+        "timeField": "@timestamp",
+        "bucketAggs": [{ "id": "2", "type": "date_histogram", "field": "@timestamp",
+          "settings": { "interval": "1d", "min_doc_count": "0" } }] }]
     },
 
     {
       "id": 5, "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 16, "y": 0},
       "title": "ML Anomalies Detected",
       "options": { "colorMode": "background", "graphMode": "none",
-        "reduceOptions": { "calcs": ["count"] } },
+        "reduceOptions": { "calcs": ["sum"] } },
       "fieldConfig": { "defaults": { "color": { "mode": "thresholds" },
         "thresholds": { "mode": "absolute", "steps": [
           { "color": "green", "value": null }, { "color": "red", "value": 1 }
@@ -79,14 +88,16 @@
       "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
       "targets": [{ "refId": "A", "query": "type:ML_ANOMALY",
         "metrics": [{ "id": "1", "type": "count" }],
-        "timeField": "@timestamp", "bucketAggs": [] }]
+        "timeField": "@timestamp",
+        "bucketAggs": [{ "id": "2", "type": "date_histogram", "field": "@timestamp",
+          "settings": { "interval": "1d", "min_doc_count": "0" } }] }]
     },
 
     {
       "id": 6, "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 20, "y": 0},
       "title": "Malware Detections",
       "options": { "colorMode": "background", "graphMode": "none",
-        "reduceOptions": { "calcs": ["count"] } },
+        "reduceOptions": { "calcs": ["sum"] } },
       "fieldConfig": { "defaults": { "color": { "mode": "thresholds" },
         "thresholds": { "mode": "absolute", "steps": [
           { "color": "green", "value": null }, { "color": "red", "value": 1 }
@@ -94,7 +105,9 @@
       "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
       "targets": [{ "refId": "A", "query": "type:MALWARE_DETECTION",
         "metrics": [{ "id": "1", "type": "count" }],
-        "timeField": "@timestamp", "bucketAggs": [] }]
+        "timeField": "@timestamp",
+        "bucketAggs": [{ "id": "2", "type": "date_histogram", "field": "@timestamp",
+          "settings": { "interval": "1d", "min_doc_count": "0" } }] }]
     },
 
     {
@@ -124,7 +137,8 @@
       "id": 8, "type": "piechart", "gridPos": {"h": 8, "w": 8, "x": 16, "y": 4},
       "title": "Findings by Severity",
       "options": { "pieType": "donut", "legend": { "displayMode": "table", "placement": "right",
-        "values": ["value", "percent"] } },
+        "values": ["value", "percent"] },
+        "reduceOptions": { "values": true, "calcs": [], "fields": "" } },
       "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
       "targets": [{ "refId": "A", "query": "*",
         "metrics": [{ "id": "1", "type": "count" }], "timeField": "@timestamp",
@@ -150,7 +164,8 @@
       "id": 10, "type": "piechart", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
       "title": "Findings by Type",
       "options": { "pieType": "pie", "legend": { "displayMode": "table", "placement": "right",
-        "values": ["value", "percent"] } },
+        "values": ["value", "percent"] },
+        "reduceOptions": { "values": true, "calcs": [], "fields": "" } },
       "datasource": { "type": "elasticsearch", "uid": "cloudguard-elasticsearch" },
       "targets": [{ "refId": "A", "query": "*",
         "metrics": [{ "id": "1", "type": "count" }], "timeField": "@timestamp",

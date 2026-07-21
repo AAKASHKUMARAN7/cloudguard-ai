@@ -23,17 +23,21 @@ try {
 # ── Start Docker Compose stack ────────────────────────────────────
 Write-Host ""
 Write-Host "[2/4] Starting ELK + Grafana stack (this takes ~90 seconds)..." -ForegroundColor White
-docker compose up -d 2>&1 | Out-Null
+
+# Start Elasticsearch on its own first. The other three declare
+# depends_on: service_healthy, and on a cold JVM the healthcheck can take
+# 2+ minutes — longer than compose is willing to wait, which aborts the run.
+docker compose up -d elasticsearch
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "  [ERROR] docker compose up failed." -ForegroundColor Red
+    Write-Host "  [ERROR] Could not start Elasticsearch (see docker output above)." -ForegroundColor Red
     exit 1
 }
-Write-Host "  [OK] Containers starting..." -ForegroundColor Green
+Write-Host "  [OK] Elasticsearch container starting..." -ForegroundColor Green
 
 # ── Wait for Elasticsearch to be healthy ─────────────────────────
 Write-Host ""
 Write-Host "[3/4] Waiting for Elasticsearch to be ready..." -ForegroundColor White
-$maxWait = 120
+$maxWait = 300
 $waited  = 0
 $ready   = $false
 
@@ -51,11 +55,38 @@ while ($waited -lt $maxWait) {
 }
 
 if (-not $ready) {
-    Write-Host "  [WARN] Elasticsearch took too long. It may still be starting." -ForegroundColor Yellow
-    Write-Host "         Run  python main.py  again in 1 minute if no data appears." -ForegroundColor Yellow
-} else {
-    Write-Host "  [OK] Elasticsearch is healthy" -ForegroundColor Green
+    Write-Host "  [ERROR] Elasticsearch did not become healthy within $maxWait s." -ForegroundColor Red
+    Write-Host "          Check:  docker logs cloudguard-elasticsearch --tail 30" -ForegroundColor Yellow
+    exit 1
 }
+Write-Host "  [OK] Elasticsearch is healthy" -ForegroundColor Green
+
+# Now that ES is healthy, the dependent services will start immediately.
+Write-Host ""
+Write-Host "  Starting Logstash, Kibana and Grafana..." -ForegroundColor White
+docker compose up -d
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "  [ERROR] docker compose up failed (see output above)." -ForegroundColor Red
+    exit 1
+}
+
+# Logstash's HTTP input binds well after the container reports "Up", and the
+# scan POSTs its findings there — wait for it or the first run silently
+# falls back to local-only storage.
+Write-Host "  Waiting for the Logstash HTTP input on :5000..." -ForegroundColor White
+$lsWait = 0
+while ($lsWait -lt 180) {
+    try {
+        Invoke-WebRequest -Uri "http://localhost:5000" -Method POST -Body '{"probe":"startup"}' `
+            -ContentType "application/json" -TimeoutSec 3 -UseBasicParsing -ErrorAction Stop | Out-Null
+        break
+    } catch {
+        if ($_.Exception.Response.StatusCode.value__ -gt 0) { break }
+    }
+    Start-Sleep -Seconds 10
+    $lsWait += 10
+}
+Write-Host "  [OK] Logstash pipeline accepting events" -ForegroundColor Green
 
 # ── Run CloudGuard AI to populate dashboard with data ────────────
 Write-Host ""

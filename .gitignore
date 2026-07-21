@@ -41,7 +41,7 @@ desktop.ini
 # Project outputs (auto-generated)
 reports/*.pdf
 reports/*.txt
-logs/security_events.json
+logs/
 src/si7_integrity_monitoring/integrity_db.json
 
 # Terraform state (contains secrets)
@@ -68,5 +68,10 @@ sample_data/sample_malware_files/*.exe
 # Local documentation PDFs (personal reference only, not for repo)
 docs/
 
-# Doc generator script (local use only)
+# Doc generator scripts (local use only)
 generate_docs.py
+generate_english_pdf.py
+generate_tamil_pdf.py
+
+# Local agent/editor state
+.claude/

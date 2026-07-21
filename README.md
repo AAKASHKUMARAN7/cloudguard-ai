@@ -121,14 +121,14 @@ cloudguard-ai/
 │   ├── si5_threat_intelligence/    # blocklist matching + Slack
 │   ├── si6_security_verification/  # health checks
 │   ├── si7_integrity_monitoring/   # SHA-256 baseline
-│   ├── dashboard/                  # HTML dashboard (Chart.js)
+│   ├── dashboard/                  # HTML dashboard (Chart.js vendored in static/)
 │   └── reporting/                  # PDF report
 │
 ├── terraform/                      # S3, CloudTrail, Lambda, IAM
 ├── lambda_functions/               # rule-based detector (stdlib only)
 ├── docker/                         # Logstash pipeline, Grafana provisioning
 ├── sample_data/                    # test CloudTrail logs + sample malware files
-└── tests/                          # pytest (60 tests)
+└── tests/                          # pytest (66 tests)
 ```
 
 ---
@@ -208,7 +208,8 @@ Tests cover: SHA-256 hashing, baseline creation/tamper detection, CVE severity m
 
 - The sample CloudTrail data has 30 normal events and 5 planted anomalies (off-hours, Tor exit node IPs, root account usage, destructive API calls)
 - YARA fallback: if yara-python install fails (common on Windows without Visual C++), the scanner falls back to string pattern matching
-- The CVE checker hits the NVD API but rate-limits to 1 req/600ms; if the API is down it uses hardcoded fallback data (Log4Shell, etc.)
+- The CVE checker queries NVD by CPE (`virtualMatchString`), not keyword — keyword search matches the product name anywhere in the text and returns unrelated CVEs from the 1990s. Results are ranked by CVSS and capped at 5 per product. Rate-limited to 1 req/600ms; if the API is down it uses hardcoded fallback data (Log4Shell, etc.)
+- Chart.js is vendored at `src/dashboard/static/` rather than loaded from a CDN, so the dashboard renders with no internet access
 - ELK dashboard uses index pattern `cloudguard-events-*` with `@timestamp` as the time field
 
 ---

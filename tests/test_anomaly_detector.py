@@ -51,6 +51,14 @@ class TestIpToInt:
     def test_rfc1918_172_block_scores_low(self):
         assert _ip_to_int("172.16.0.1") == 1
 
+    def test_public_172_block_is_not_treated_as_internal(self):
+        # Only 172.16-172.31 is RFC-1918; 172.32+ is public routable space
+        assert _ip_to_int("172.32.5.10") == 110
+        assert _ip_to_int("172.15.5.10") == 110
+
+    def test_malformed_ip_returns_sentinel(self):
+        assert _ip_to_int("not-an-ip") == 200
+
     def test_external_ip_scores_high(self):
         score = _ip_to_int("185.220.101.45")
         assert score > 50

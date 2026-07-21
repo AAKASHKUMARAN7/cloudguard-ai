@@ -1,3 +1,4 @@
+import ipaddress
 from datetime import datetime
 from colorama import Fore, Style, init
 
@@ -28,8 +29,14 @@ def _ip_to_int(ip: str) -> int:
     # not a perfect feature but helps the model distinguish internal vs external traffic
     # internal RFC-1918 ranges all return 1 (low risk)
     # external IPs get 100 + last_octet to spread them out a bit
-    if ip.startswith("10.") or ip.startswith("192.168.") or ip.startswith("172."):
-        return 1
+    # NB: use ipaddress rather than string prefixes — only 172.16-172.31 is
+    # private, so a "172." prefix test wrongly scores public 172.x as internal.
+    try:
+        if ipaddress.ip_address(ip).is_private:
+            return 1
+    except ValueError:
+        return 200
+
     try:
         last_octet = int(ip.split(".")[-1])
         return 100 + last_octet

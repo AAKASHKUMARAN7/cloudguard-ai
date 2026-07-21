@@ -7,9 +7,10 @@ Run:  python -m src.dashboard.app   (opens http://localhost:8080)
 import json
 from pathlib import Path
 from datetime import datetime, timezone
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 EVENTS_PATH = Path("logs/security_events.json")
+STATIC_DIR = Path(__file__).parent / "static"
 PORT = 8080
 
 CONTROL_INFO = {
@@ -59,7 +60,9 @@ def _build_data(events: list) -> dict:
             if sev in ("CRITICAL", "HIGH"):
                 threats.append(e)
 
-        ts = e.get("logged_at", "")[:10]
+        # Bucket per minute, not per day: a demo runs several scans in one
+        # sitting, and a day-granular axis collapses them all into one dot.
+        ts = e.get("logged_at", "")[:16].replace("T", " ")
         if ts:
             timeline[ts] = timeline.get(ts, 0) + 1
 
@@ -73,7 +76,7 @@ def _build_data(events: list) -> dict:
         "passed_controls": passed,
         "total_controls":  len(by_control),
         "by_control":      by_control,
-        "timeline":        dict(sorted(timeline.items())),
+        "timeline":        dict(sorted(timeline.items())[-40:]),
         "by_type":         dict(sorted(by_type.items(), key=lambda x: -x[1])),
         "threats":         list(reversed(threats[-60:])),
         "findings":        list(reversed(findings)),
@@ -90,7 +93,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CloudGuard AI &mdash; Security Dashboard</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script src="/static/chart.umd.min.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -447,15 +450,31 @@ function animNum(el, target, sfx) {
   })(t0);
 }
 
+/* Findings carry attacker-influenced text — scanned file names, CloudTrail
+   event names and source IPs, CVE descriptions pulled from NVD. All of it is
+   rendered via innerHTML below, so every interpolated value must be escaped
+   or a crafted log line becomes stored XSS in the dashboard. */
+function esc(v) {
+  if (v === null || v === undefined) return '';
+  return String(v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 function badge(sev) {
-  return '<span class="badge b-' + (sev || 'LOW') + '">' + (sev || 'LOW') + '</span>';
+  const s = esc(sev || 'LOW');
+  return '<span class="badge b-' + s + '">' + s + '</span>';
 }
 
 function fmt(ts) {
-  return ts ? ts.slice(0, 19).replace('T', ' ') : '&mdash;';
+  // literal em dash, not the HTML entity — callers pass this through esc()
+  return ts ? ts.slice(0, 19).replace('T', ' ') : '—';
 }
 
 function mkChart(id, cfg) {
+  // If the vendored Chart.js is missing, degrade to a chartless dashboard
+  // instead of throwing and killing the whole render pass.
+  if (typeof Chart === 'undefined') return;
   if (charts[id]) { charts[id].destroy(); delete charts[id]; }
   const el = document.getElementById(id);
   if (el) charts[id] = new Chart(el, cfg);
@@ -527,10 +546,10 @@ function drawOverview(d) {
     var detail = (e.detail || '').slice(0, 75);
     if ((e.detail || '').length > 75) detail += '…';
     return '<div class="act-item">' +
-      '<div class="act-time">' + fmt(e.logged_at).slice(11) + '</div>' +
+      '<div class="act-time">' + esc(fmt(e.logged_at).slice(11)) + '</div>' +
       badge(e.severity) +
-      '<div class="act-detail">' + detail + '</div>' +
-      '<div class="act-ctrl">' + (e.control || '') + '</div>' +
+      '<div class="act-detail">' + esc(detail) + '</div>' +
+      '<div class="act-ctrl">' + esc(e.control || '') + '</div>' +
       '</div>';
   }).join('');
 }
@@ -579,9 +598,9 @@ function fillThreat(id, items, getName, getSub) {
   if (!items.length) { el.innerHTML = '<div class="no-data">No detections</div>'; return; }
   el.innerHTML = items.slice(0, 7).map(function(e) {
     return '<div class="ti">' +
-      '<div class="ti-row"><span class="ti-name">' + getName(e) + '</span>' + badge(e.severity) + '</div>' +
-      '<div class="ti-detail">' + (getSub(e) || '').slice(0, 70) + '</div>' +
-      '<div class="ti-time">' + fmt(e.logged_at) + '</div>' +
+      '<div class="ti-row"><span class="ti-name">' + esc(getName(e)) + '</span>' + badge(e.severity) + '</div>' +
+      '<div class="ti-detail">' + esc((getSub(e) || '').slice(0, 70)) + '</div>' +
+      '<div class="ti-time">' + esc(fmt(e.logged_at)) + '</div>' +
       '</div>';
   }).join('');
 }
@@ -604,14 +623,15 @@ function drawCompliance(d) {
   const ctrl = d.by_control || {};
   document.getElementById('ctrl-cards').innerHTML = Object.entries(ctrl).map(function(kv) {
     var id = kv[0], c = kv[1];
-    return '<div class="ctrl-card ' + c.status + '">' +
-      '<div class="ctrl-id">' + id + '</div>' +
+    var st = esc(c.status);
+    return '<div class="ctrl-card ' + st + '">' +
+      '<div class="ctrl-id">' + esc(id) + '</div>' +
       '<div>' +
-        '<div class="ctrl-name">' + (c.name || id) + '</div>' +
-        '<div class="ctrl-desc">' + (c.desc || '') + '</div>' +
-        '<div class="ctrl-cnt">' + (c.count || 0) + ' event(s)</div>' +
+        '<div class="ctrl-name">' + esc(c.name || id) + '</div>' +
+        '<div class="ctrl-desc">' + esc(c.desc || '') + '</div>' +
+        '<div class="ctrl-cnt">' + esc(c.count || 0) + ' event(s)</div>' +
       '</div>' +
-      '<span class="badge b-' + c.status + '">' + c.status + '</span>' +
+      '<span class="badge b-' + st + '">' + st + '</span>' +
       '</div>';
   }).join('');
 
@@ -642,7 +662,7 @@ function loadFindings(d) {
   const tsel  = document.getElementById('f-type');
   const cur   = tsel.value;
   tsel.innerHTML = '<option value="">All Types</option>' +
-    types.map(function(t){ return '<option' + (t === cur ? ' selected' : '') + '>' + t + '</option>'; }).join('');
+    types.map(function(t){ return '<option' + (t === cur ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
 
   renderTable();
 }
@@ -680,13 +700,13 @@ function renderTable() {
     return;
   }
   tbody.innerHTML = slice.map(function(e) {
-    var det = (e.detail || '');
+    var det = esc(e.detail || '');
     return '<tr>' +
       '<td>' + badge(e.severity) + '</td>' +
-      '<td style="font-family:var(--mono);color:var(--cyan2)">' + (e.control || '&mdash;') + '</td>' +
-      '<td style="font-size:.7rem;color:var(--muted)">' + (e.type || '&mdash;') + '</td>' +
-      '<td class="td-det" title="' + det.replace(/"/g, '&quot;') + '">' + det + '</td>' +
-      '<td style="font-family:var(--mono);font-size:.69rem;color:var(--muted);white-space:nowrap">' + fmt(e.logged_at) + '</td>' +
+      '<td style="font-family:var(--mono);color:var(--cyan2)">' + (e.control ? esc(e.control) : '&mdash;') + '</td>' +
+      '<td style="font-size:.7rem;color:var(--muted)">' + (e.type ? esc(e.type) : '&mdash;') + '</td>' +
+      '<td class="td-det" title="' + det + '">' + det + '</td>' +
+      '<td style="font-family:var(--mono);font-size:.69rem;color:var(--muted);white-space:nowrap">' + esc(fmt(e.logged_at)) + '</td>' +
       '</tr>';
   }).join('');
 }
@@ -738,8 +758,21 @@ class _Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/events":
             body = json.dumps(_load_events(), ensure_ascii=False).encode()
             self._send(200, "application/json", body)
+        elif self.path.startswith("/static/"):
+            self._send_static(self.path[len("/static/"):])
         else:
             self._send(200, "text/html; charset=utf-8", DASHBOARD_HTML.encode())
+
+    def _send_static(self, name):
+        """Serve vendored assets (Chart.js) so the dashboard renders with no
+        internet access — demos often run on locked-down networks."""
+        safe = Path(name).name  # no traversal
+        asset = STATIC_DIR / safe
+        if not asset.is_file():
+            self._send(404, "text/plain", b"not found")
+            return
+        ctype = "application/javascript" if safe.endswith(".js") else "application/octet-stream"
+        self._send(200, ctype, asset.read_bytes())
 
     def _send(self, status, ctype, body):
         self.send_response(status)
@@ -755,7 +788,10 @@ class _Handler(BaseHTTPRequestHandler):
 
 def run():
     EVENTS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    server = HTTPServer(("0.0.0.0", PORT), _Handler)
+    # Threading matters here: the page auto-refreshes every 30s and also pulls
+    # a 200KB JS bundle, so a single-threaded server makes concurrent requests
+    # (a second tab, or a refresh mid-load) queue up and look like a hang.
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), _Handler)
     print(f"\n  CloudGuard AI Dashboard  ->  http://localhost:{PORT}")
     print(f"  Auto-refreshes every 30 s  |  Press Ctrl+C to stop\n")
     import webbrowser

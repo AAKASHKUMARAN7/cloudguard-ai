@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from colorama import Fore, Style, init
 
@@ -99,7 +99,7 @@ def generate_pdf(all_results: list, output_path: str = None) -> str:
     story.append(HRFlowable(width="100%", color=colors.HexColor("#1A252F"), thickness=1))
     story.append(Spacer(1, 0.4 * cm))
     story.append(Paragraph(
-        f"Generated: {datetime.now().strftime('%B %d, %Y at %H:%M UTC')}",
+        f"Generated: {datetime.now(timezone.utc).strftime('%B %d, %Y at %H:%M UTC')}",
         subtitle_style,
     ))
     story.append(Spacer(1, 0.6 * cm))
@@ -194,7 +194,7 @@ def _generate_text_fallback(all_results: list, output_path: str) -> str:
     lines = [
         "=" * 70,
         "CloudGuard AI — NIST SP 800-53 Compliance Report",
-        f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M UTC')}",
+        f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
         f"Compliance Score: {score}%",
         "=" * 70, "",
     ]

@@ -1,6 +1,5 @@
-import json
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from colorama import Fore, Style, init
 
 init(autoreset=True)
@@ -23,7 +22,7 @@ def _build_slack_payload(title: str, findings: list, control: str) -> dict:
             "type": "section",
             "fields": [
                 {"type": "mrkdwn", "text": f"*Control:* {control}"},
-                {"type": "mrkdwn", "text": f"*Time:* {datetime.now().strftime('%Y-%m-%d %H:%M UTC')}"},
+                {"type": "mrkdwn", "text": f"*Time:* {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"},
             ],
         },
         {"type": "divider"},

@@ -5,13 +5,19 @@ Run:  python -m src.dashboard.app   (opens http://localhost:8080)
 """
 
 import json
+import os
 from pathlib import Path
 from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 EVENTS_PATH = Path("logs/security_events.json")
 STATIC_DIR = Path(__file__).parent / "static"
-PORT = 8080
+PORT = int(os.getenv("DASHBOARD_PORT", "8080"))
+
+# There is no authentication in front of this dashboard and it shows live
+# security findings, so it listens on loopback by default. Set
+# DASHBOARD_HOST=0.0.0.0 to reach it from another device on a trusted network.
+HOST = os.getenv("DASHBOARD_HOST", "127.0.0.1")
 
 CONTROL_INFO = {
     "SI-2": {"name": "Flaw Remediation",      "desc": "CVE & patch compliance tracking"},
@@ -33,6 +39,26 @@ def _load_events() -> list:
         return []
 
 
+def _split_latest_run(events: list) -> tuple[list, int]:
+    """Return (events from the most recent scan, number of scans on file).
+
+    Counts and findings describe current posture, so they must not accumulate
+    across every scan ever run. Events written before run ids existed have no
+    run_id and collapse into a single implicit run.
+    """
+    if not events:
+        return [], 0
+
+    run_order = []
+    for e in events:
+        rid = e.get("run_id")
+        if rid not in run_order:
+            run_order.append(rid)
+
+    latest = run_order[-1]
+    return [e for e in events if e.get("run_id") == latest], len(run_order)
+
+
 def _build_data(events: list) -> dict:
     sev_counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
     by_control = {k: {"count": 0, "status": "UNKNOWN", **v} for k, v in CONTROL_INFO.items()}
@@ -41,7 +67,16 @@ def _build_data(events: list) -> dict:
     findings = []
     threats = []
 
+    current, run_count = _split_latest_run(events)
+
+    # Timeline spans every scan on file — that history is the point of the
+    # chart. Everything else describes the latest scan only.
     for e in events:
+        ts = e.get("logged_at", "")[:16].replace("T", " ")
+        if ts:
+            timeline[ts] = timeline.get(ts, 0) + 1
+
+    for e in current:
         sev = e.get("severity", "LOW").upper()
         if sev in sev_counts:
             sev_counts[sev] += 1
@@ -60,17 +95,13 @@ def _build_data(events: list) -> dict:
             if sev in ("CRITICAL", "HIGH"):
                 threats.append(e)
 
-        # Bucket per minute, not per day: a demo runs several scans in one
-        # sitting, and a day-granular axis collapses them all into one dot.
-        ts = e.get("logged_at", "")[:16].replace("T", " ")
-        if ts:
-            timeline[ts] = timeline.get(ts, 0) + 1
-
     passed = sum(1 for v in by_control.values() if v["status"] == "PASS")
     score  = int((passed / len(by_control)) * 100) if by_control else 0
 
     return {
-        "total":           len(events),
+        "total":           len(current),
+        "total_all_time":  len(events),
+        "runs":            run_count,
         "severity":        sev_counts,
         "compliance_score": score,
         "passed_controls": passed,
@@ -331,7 +362,7 @@ tr:hover td{background:#eff6ff}
 <!-- ===== OVERVIEW ===== -->
 <div id="tab-overview" class="tab-pane active">
   <div class="stat-grid">
-    <div class="sc blue">  <div class="sc-val" id="s-total">0</div>    <div class="sc-lbl">Total Events</div></div>
+    <div class="sc blue">  <div class="sc-val" id="s-total">0</div>    <div class="sc-lbl">Events (last scan)</div></div>
     <div class="sc red">   <div class="sc-val" id="s-crit">0</div>     <div class="sc-lbl">Critical</div></div>
     <div class="sc orange"><div class="sc-val" id="s-high">0</div>     <div class="sc-lbl">High</div></div>
     <div class="sc yellow"><div class="sc-val" id="s-med">0</div>      <div class="sc-lbl">Medium</div></div>
@@ -488,7 +519,9 @@ async function refresh() {
   try {
     const r = await fetch('/api/data?t=' + Date.now());
     const d = await r.json();
-    document.getElementById('last-upd').textContent = 'Updated: ' + d.last_updated;
+    document.getElementById('last-upd').textContent =
+      'Updated: ' + d.last_updated +
+      (d.runs > 1 ? '  ·  latest of ' + d.runs + ' scans' : '');
     drawOverview(d);
     drawThreats(d);
     drawCompliance(d);
@@ -791,7 +824,7 @@ def run():
     # Threading matters here: the page auto-refreshes every 30s and also pulls
     # a 200KB JS bundle, so a single-threaded server makes concurrent requests
     # (a second tab, or a refresh mid-load) queue up and look like a hang.
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), _Handler)
+    server = ThreadingHTTPServer((HOST, PORT), _Handler)
     print(f"\n  CloudGuard AI Dashboard  ->  http://localhost:{PORT}")
     print(f"  Auto-refreshes every 30 s  |  Press Ctrl+C to stop\n")
     import webbrowser

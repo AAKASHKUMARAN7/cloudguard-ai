@@ -1,5 +1,9 @@
 # CloudGuard AI
 
+[![CI](https://github.com/AAKASHKUMARAN7/cloudguard-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/AAKASHKUMARAN7/cloudguard-ai/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
+[![NIST SP 800-53](https://img.shields.io/badge/NIST%20SP%20800--53-SI%20controls-0b5394)](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+
 A cloud security monitoring tool I built to practice implementing NIST SP 800-53 SI controls. It monitors AWS infrastructure for anomalies, malware, CVEs, and file integrity issues — then visualizes everything on a dashboard.
 
 Built this over a few weeks while studying for security certifications. The ML part (Isolation Forest for CloudTrail anomaly detection) was the most fun to figure out.
@@ -72,6 +76,12 @@ python -m src.dashboard.app
 ```
 
 The dashboard auto-refreshes every 30 seconds. Has 4 tabs: Overview, Threats, Compliance, Findings. You can filter and export findings as CSV.
+
+Chart.js is vendored in `src/dashboard/static/`, so this works with no
+internet access. It binds `0.0.0.0` for convenience when demoing from another
+device — change it to `127.0.0.1` in `app.py` if you're on an untrusted
+network, since there's no authentication in front of it.
+
 
 ### ELK Stack + Grafana
 
@@ -201,6 +211,43 @@ Tests cover: SHA-256 hashing, baseline creation/tamper detection, CVE severity m
   Compliance Score: 17% (1/6 controls passing)
   Report saved: reports/cloudguard_report_20260507_143022.pdf
 ```
+
+---
+
+## Auditing my own tool
+
+A security tool that isn't audited itself is just a liability. I went back
+through this codebase specifically looking for the things a reviewer would
+find, and fixed them:
+
+**Stored XSS in the dashboard.** Findings carry attacker-influenced text —
+scanned file names, CloudTrail event names and source IPs, CVE descriptions
+pulled from NVD. All of it was concatenated into `innerHTML` unescaped across
+eight render sites, so a crafted log line executed JavaScript in the
+dashboard. This is log injection into an analyst-facing view: the exact place
+you don't want it, because the person opening the page is investigating an
+incident. Fixed by escaping every interpolated value, and verified by running
+the page's own render functions against `<img src=x onerror=alert(1)>` and
+asserting the payload comes out inert in all three sinks.
+
+**CVEs that didn't apply to the scanned versions.** The NVD lookup used
+`keywordSearch`, which matches a product name anywhere in the CVE text.
+Log4j 2.14.1 came back with a 2008 CVSS-2.1 issue and OpenSSH 8.9 with one
+from 1999 — while missing Log4Shell entirely. Switched to CPE matching via
+`virtualMatchString`, which resolves against the affected-version ranges.
+Log4j now correctly reports CVE-2021-44228.
+
+**A compliance report that lied about time.** Reports were stamped with
+`datetime.now()` but labelled UTC, putting an audit artefact 5h30m off.
+
+**A dashboard that looked frozen.** Single-threaded `HTTPServer` meant the
+30-second auto-refresh and a 200KB asset fetch queued behind each other —
+about 3.9s per request with a browser open. `ThreadingHTTPServer` took that
+to 0.06s.
+
+**A dashboard that needed the internet.** Chart.js came from a CDN, so every
+chart died on a locked-down network. Vendored locally; the page is now fully
+self-contained.
 
 ---
 

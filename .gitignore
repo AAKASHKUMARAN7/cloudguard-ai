@@ -66,7 +66,8 @@ credentials
 sample_data/sample_malware_files/*.exe
 
 # Local documentation PDFs (personal reference only, not for repo)
-docs/
+# (screenshots under docs/screenshots/ ARE tracked - they render in the README)
+docs/*.pdf
 
 # Doc generator scripts (local use only)
 generate_docs.py

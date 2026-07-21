@@ -39,9 +39,10 @@ def send_to_elk(event: dict) -> bool:
 def send_event(event: dict):
     event.setdefault("logged_at", datetime.now(timezone.utc).isoformat())
     event.setdefault("source", "cloudguard-ai")
-    sent = send_to_elk(event)
-    if not sent:
-        _save_local(event)
+    # Always keep a local copy — the HTML dashboard reads this file, so it must
+    # stay populated whether or not the ELK stack happens to be running.
+    _save_local(event)
+    send_to_elk(event)
 
 
 def send_all_findings(all_results: list):

@@ -6,12 +6,22 @@ from pathlib import Path
 EVENTS_LOG_PATH = Path("logs/security_events.json")
 LOGSTASH_URL = os.getenv("LOGSTASH_URL", "http://localhost:5000")
 
+# Every event from a single `python main.py` invocation carries this id, so the
+# dashboard can report the current security posture instead of a lifetime sum
+# of every scan ever run.
+RUN_ID = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+
+# The local file is rewritten on every event, so it cannot be allowed to grow
+# without bound. Keeps roughly the last 100 scans' worth.
+MAX_STORED_EVENTS = 5000
+
 
 def _load_existing() -> list:
     if EVENTS_LOG_PATH.exists():
         try:
-            with open(EVENTS_LOG_PATH) as f:
-                return json.load(f)
+            with open(EVENTS_LOG_PATH, encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, list) else []
         except (json.JSONDecodeError, OSError):
             return []
     return []
@@ -21,7 +31,9 @@ def _save_local(event: dict):
     EVENTS_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     events = _load_existing()
     events.append(event)
-    with open(EVENTS_LOG_PATH, "w") as f:
+    if len(events) > MAX_STORED_EVENTS:
+        events = events[-MAX_STORED_EVENTS:]
+    with open(EVENTS_LOG_PATH, "w", encoding="utf-8") as f:
         json.dump(events, f, indent=2)
 
 
@@ -39,6 +51,7 @@ def send_to_elk(event: dict) -> bool:
 def send_event(event: dict):
     event.setdefault("logged_at", datetime.now(timezone.utc).isoformat())
     event.setdefault("source", "cloudguard-ai")
+    event.setdefault("run_id", RUN_ID)
     # Always keep a local copy — the HTML dashboard reads this file, so it must
     # stay populated whether or not the ELK stack happens to be running.
     _save_local(event)

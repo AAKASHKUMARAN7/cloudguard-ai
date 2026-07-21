@@ -9,7 +9,9 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from src.si2_flaw_remediation.cve_checker import (
     _get_severity,
     check_software_cves,
+    query_nvd_api,
     run,
+    MAX_CVES_PER_PRODUCT,
     SIMULATED_CVES,
     DEFAULT_SOFTWARE_LIST,
 )
@@ -67,6 +69,55 @@ class TestCheckSoftwareCVEs:
     def test_empty_software_list_returns_empty_dict(self):
         results = check_software_cves([])
         assert results == {}
+
+
+class TestNvdQueryBuilding:
+    """The CPE path is what keeps results version-relevant — a plain keyword
+    search matches the product name anywhere and returns unrelated CVEs."""
+
+    def _fake_response(self):
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {"vulnerabilities": []}
+        resp.raise_for_status.return_value = None
+        return resp
+
+    def test_uses_cpe_virtual_match_when_entry_has_cpe(self):
+        sw = {"name": "log4j", "display": "Log4j", "cpe": "cpe:2.3:a:apache:log4j:2.14.1"}
+        with patch("src.si2_flaw_remediation.cve_checker.requests.get",
+                   return_value=self._fake_response()) as mock_get:
+            query_nvd_api(sw)
+        params = mock_get.call_args.kwargs["params"]
+        assert params["virtualMatchString"] == "cpe:2.3:a:apache:log4j:2.14.1"
+        assert "keywordSearch" not in params
+
+    def test_falls_back_to_keyword_when_no_cpe(self):
+        with patch("src.si2_flaw_remediation.cve_checker.requests.get",
+                   return_value=self._fake_response()) as mock_get:
+            query_nvd_api({"name": "log4j", "display": "Log4j"})
+        params = mock_get.call_args.kwargs["params"]
+        assert params["keywordSearch"] == "log4j"
+        assert "virtualMatchString" not in params
+
+    def test_results_are_ranked_by_cvss_desc_and_capped(self):
+        vulns = [
+            {"cve": {"id": f"CVE-2026-000{i}", "descriptions": [{"lang": "en", "value": "x"}],
+                     "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": float(i)}}]},
+                     "published": "2026-01-01"}}
+            for i in range(1, 9)
+        ]
+        resp = self._fake_response()
+        resp.json.return_value = {"vulnerabilities": vulns}
+        with patch("src.si2_flaw_remediation.cve_checker.requests.get", return_value=resp):
+            cves = query_nvd_api({"name": "x", "cpe": "cpe:2.3:a:x:x:1"})
+        assert len(cves) == MAX_CVES_PER_PRODUCT
+        scores = [c["cvss_score"] for c in cves]
+        assert scores == sorted(scores, reverse=True)
+        assert scores[0] == 8.0
+
+    def test_every_default_entry_has_a_cpe(self):
+        for sw in DEFAULT_SOFTWARE_LIST:
+            assert sw.get("cpe", "").startswith("cpe:2.3:"), f"{sw['name']} has no CPE"
 
 
 class TestSimulatedCVEs:

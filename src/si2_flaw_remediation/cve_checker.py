@@ -7,11 +7,22 @@ init(autoreset=True)
 
 NVD_BASE_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 
+# How many CVEs to keep per product, after ranking by CVSS score.
+MAX_CVES_PER_PRODUCT = 5
+
+# Each entry carries a CPE 2.3 string so the NVD lookup is version-pinned.
+# Plain keyword search matches the product *name* anywhere in the text, which
+# drags in unrelated 1999-era CVEs; virtualMatchString matches the actual
+# affected-version ranges instead.
 DEFAULT_SOFTWARE_LIST = [
-    {"name": "log4j",               "display": "Apache Log4j 2.14.1"},
-    {"name": "openssh",             "display": "OpenSSH 8.9"},
-    {"name": "apache http server",  "display": "Apache HTTP Server 2.4.50"},
-    {"name": "openssl",             "display": "OpenSSL 1.1.1"},
+    {"name": "log4j",               "display": "Apache Log4j 2.14.1",
+     "cpe": "cpe:2.3:a:apache:log4j:2.14.1"},
+    {"name": "openssh",             "display": "OpenSSH 8.9",
+     "cpe": "cpe:2.3:a:openbsd:openssh:8.9"},
+    {"name": "apache http server",  "display": "Apache HTTP Server 2.4.50",
+     "cpe": "cpe:2.3:a:apache:http_server:2.4.50"},
+    {"name": "openssl",             "display": "OpenSSL 1.1.1",
+     "cpe": "cpe:2.3:a:openssl:openssl:1.1.1"},
 ]
 
 # Offline fallback — real CVE data for demo resilience
@@ -82,9 +93,17 @@ def _severity_color(severity: str) -> str:
     }.get(severity, Fore.WHITE)
 
 
-def query_nvd_api(software_name: str, api_key: str = None) -> list | None:
+def query_nvd_api(software: dict, api_key: str = None) -> list | None:
+    """Look up CVEs for one product. Prefers CPE (version-aware) matching and
+    falls back to keyword search when the entry has no CPE string."""
     headers = {"apiKey": api_key} if api_key else {}
-    params = {"keywordSearch": software_name, "resultsPerPage": 5}
+
+    cpe = software.get("cpe") if isinstance(software, dict) else None
+    if cpe:
+        params = {"virtualMatchString": cpe, "resultsPerPage": 20}
+    else:
+        name = software.get("name", "") if isinstance(software, dict) else str(software)
+        params = {"keywordSearch": name, "resultsPerPage": 5}
 
     try:
         resp = requests.get(NVD_BASE_URL, params=params, headers=headers, timeout=10)
@@ -114,7 +133,10 @@ def query_nvd_api(software_name: str, api_key: str = None) -> list | None:
                 "severity": _get_severity(cvss_score),
                 "published": cve_data.get("published", "Unknown")[:10],
             })
-        return cves
+
+        # Most-severe first, so the report leads with what actually matters.
+        cves.sort(key=lambda c: c["cvss_score"], reverse=True)
+        return cves[:MAX_CVES_PER_PRODUCT]
 
     except (requests.Timeout, requests.ConnectionError, requests.RequestException):
         return None
@@ -131,7 +153,7 @@ def check_software_cves(software_list: list = None) -> dict:
         name = software["name"]
         display = software.get("display", name)
 
-        cves = query_nvd_api(name, api_key)
+        cves = query_nvd_api(software, api_key)
         if cves is None:
             cves = SIMULATED_CVES.get(name.lower(), [])
 

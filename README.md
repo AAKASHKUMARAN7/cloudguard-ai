@@ -77,10 +77,21 @@ python -m src.dashboard.app
 
 The dashboard auto-refreshes every 30 seconds. Has 4 tabs: Overview, Threats, Compliance, Findings. You can filter and export findings as CSV.
 
-Chart.js is vendored in `src/dashboard/static/`, so this works with no
-internet access. It binds `0.0.0.0` for convenience when demoing from another
-device — change it to `127.0.0.1` in `app.py` if you're on an untrusted
-network, since there's no authentication in front of it.
+Chart.js is vendored in `src/dashboard/static/`, so this works with no internet
+access.
+
+The dashboard shows live security findings and has no authentication in front
+of it, so it binds loopback only by default. To reach it from another device on
+a network you trust:
+
+```bash
+DASHBOARD_HOST=0.0.0.0 DASHBOARD_PORT=8080 python -m src.dashboard.app
+```
+
+The stat cards, findings and threat panels describe the **most recent scan** —
+every event is tagged with a `run_id`, so numbers reflect current posture
+rather than a running total of every scan ever performed. The timeline chart
+still spans the full history on file.
 
 
 ### ELK Stack + Grafana
@@ -138,7 +149,7 @@ cloudguard-ai/
 ├── lambda_functions/               # rule-based detector (stdlib only)
 ├── docker/                         # Logstash pipeline, Grafana provisioning
 ├── sample_data/                    # test CloudTrail logs + sample malware files
-└── tests/                          # pytest (66 tests)
+└── tests/                          # pytest (80 tests)
 ```
 
 ---

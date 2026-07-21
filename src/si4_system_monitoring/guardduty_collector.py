@@ -73,7 +73,7 @@ def get_findings(detector_id: str = None, region: str = None, min_severity: floa
         return []
 
 
-def run(detector_id: str = None) -> dict:
+def run(detector_id: str = None) -> list:
     print(f"\n{Fore.CYAN}  [GuardDuty] Pulling active findings...{Style.RESET_ALL}")
 
     findings_raw = get_findings(detector_id)

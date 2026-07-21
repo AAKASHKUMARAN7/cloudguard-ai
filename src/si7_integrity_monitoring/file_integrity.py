@@ -41,7 +41,7 @@ def create_baseline(directory: str) -> dict:
         "files": baseline,
     }
 
-    with open(INTEGRITY_DB_PATH, "w") as f:
+    with open(INTEGRITY_DB_PATH, "w", encoding="utf-8") as f:
         json.dump(db, f, indent=2)
 
     return baseline
@@ -51,7 +51,7 @@ def check_integrity(directory: str) -> dict:
     if not INTEGRITY_DB_PATH.exists():
         return {"status": "NO_BASELINE", "modified": [], "added": [], "deleted": []}
 
-    with open(INTEGRITY_DB_PATH) as f:
+    with open(INTEGRITY_DB_PATH, encoding="utf-8") as f:
         db = json.load(f)
 
     baseline = db["files"]

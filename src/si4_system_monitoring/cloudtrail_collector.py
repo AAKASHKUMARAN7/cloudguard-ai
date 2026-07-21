@@ -18,7 +18,7 @@ def load_logs(log_path: str = None) -> list:
     if not path.exists():
         raise FileNotFoundError(f"CloudTrail log file not found: {log_path}")
 
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         data = json.load(f)
 
     return data.get("Records", [])

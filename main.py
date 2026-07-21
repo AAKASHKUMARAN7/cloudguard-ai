@@ -11,7 +11,6 @@ Usage:
 import argparse
 import sys
 import os
-from pathlib import Path
 from datetime import datetime
 
 # force UTF-8 output on Windows to avoid cp1252 encoding errors

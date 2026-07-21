@@ -4,18 +4,26 @@ from colorama import Fore, Style, init
 
 init(autoreset=True)
 
-SEVERITY_LABEL = {
-    range(1, 4):  "LOW",
-    range(4, 7):  "MEDIUM",
-    range(7, 9):  "HIGH",
-    range(9, 11): "CRITICAL",
-}
+# AWS GuardDuty scores findings 1.0-8.9 (LOW 1.0-3.9, MEDIUM 4.0-6.9,
+# HIGH 7.0-8.9). 9.0+ is reserved and not currently emitted, but is mapped so
+# a future CRITICAL tier is not silently labelled UNKNOWN.
+# Ordered high to low; float bounds, because integer ranges dropped the
+# fractional part and could not express these boundaries exactly.
+SEVERITY_THRESHOLDS = [
+    (9.0, "CRITICAL"),
+    (7.0, "HIGH"),
+    (4.0, "MEDIUM"),
+    (1.0, "LOW"),
+]
 
 
 def _label(score: float) -> str:
-    s = int(score)
-    for r, label in SEVERITY_LABEL.items():
-        if s in r:
+    try:
+        s = float(score)
+    except (TypeError, ValueError):
+        return "UNKNOWN"
+    for threshold, label in SEVERITY_THRESHOLDS:
+        if s >= threshold:
             return label
     return "UNKNOWN"
 

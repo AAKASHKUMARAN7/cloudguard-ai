@@ -10,6 +10,18 @@ Built this over a few weeks while studying for security certifications. The ML p
 
 ---
 
+## Screenshots
+
+The built-in web console — one page, four tabs (Overview / Threats / Compliance / Findings), live findings from the latest scan:
+
+![CloudGuard AI web dashboard](docs/screenshots/dashboard.png)
+
+The Grafana view over the same data in Elasticsearch — severity and control breakdowns, SI-4 event timeline, and the raw findings table:
+
+![Grafana NIST SI dashboard](docs/screenshots/grafana.png)
+
+---
+
 ## What it does
 
 Six security modules running as one scanner:
